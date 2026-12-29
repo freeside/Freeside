@@ -21,6 +21,7 @@ sub _cache {
 
 sub new_agent {
   my $p = shift;
+  return { error=>'Agent self-service deprecated' };
 
   my $conf = new FS::Conf;
   return { error=>'Disabled' } unless $conf->exists('selfservice-agent_signup');
@@ -46,6 +47,7 @@ sub new_agent {
 
 sub agent_login {
   my $p = shift;
+  return { error=>'Agent self-service deprecated' };
 
   #don't allow a blank login to first unconfigured agent with no user/pass
   return { error => 'Must specify your reseller username and password.' }
