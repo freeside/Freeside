@@ -178,8 +178,8 @@ while (1) {
       warn "calling $type handler\n" if $Debug; 
       my $rv = eval { FS::ClientAPI->dispatch($type, $packet); };
       if ( $@ ) {
-        warn my $error = "WARNING: error dispatching $type: $@";
-        $rv = { _error => $error };
+        warn "WARNING: error dispatching $type: $@";
+        $rv = { _error => 'server error (details in selfservice log)' };
       }
       $rv->{_token} = $packet->{_token}; #identifier
 
