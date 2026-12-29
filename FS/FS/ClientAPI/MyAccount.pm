@@ -2278,7 +2278,7 @@ sub _usage_details {
   return { 'error' => $session } if $context eq 'error';
 
   my $search = { 'svcnum' => $p->{'svcnum'} };
-  $search->{'agentnum'} = $session->{'agentnum'} if $context eq 'agent';
+  $search->{'agentnum'} = $session->{'agentnum'} if $context eq 'agent'; #searching cust_svc with an agentnum?  huh?  agent codepath is deprecated anyway
 
   my $cust_svc = qsearchs( 'cust_svc', $search );
   return { 'error' => 'No service selected in list_svc_usage' } 
@@ -2287,6 +2287,10 @@ sub _usage_details {
   my $svc_x = $cust_svc->svc_x;
   my $svcdb = $svc_x->table;
   my $cust_pkg = $cust_svc->cust_pkg;
+
+  return { 'error' => 'No service selected in list_svc_usage' } #to avoid leakingn svcnum existance with a different error msg than above
+    unless $custnum == $cust_pkg->custnum;
+
   my $freq     = $cust_pkg->part_pkg->freq;
   my %callback_opt;
   my $header = [];
@@ -2419,8 +2423,9 @@ sub order_pkg {
     my $svcpart = '';
     if ( $p->{'svcpart'} =~ /^(\d+)$/ ) {
       $svcpart = $1;
-      my $part_svc = qsearchs('part_svc', { 'svcpart' => $svcpart } );
-      return { 'error' => "Unknown svcpart $svcpart" } unless $part_svc;
+      my $part_svc = qsearchs('part_svc', { 'svcpart'  => $svcpart,
+                                            'disabled' => '',       } )
+        or return { 'error' => "Unknown svcpart $svcpart" };
       $svcdb = $part_svc->svcdb;
     } else {
       $svcdb = 'svc_acct';
@@ -2512,20 +2517,22 @@ sub change_pkg {
     or return { 'error' => "unknown custnum $custnum" };
 
   my $status = $cust_main->status;
-  my $cust_pkg = qsearchs('cust_pkg', { 'pkgnum' => $p->{pkgnum} } )
-    or return { 'error' => "unknown package $p->{pkgnum}" };
+  my $cust_pkg = qsearchs('cust_pkg', { 'custnum' => $custnum,
+                                        'pkgnum'  => $p->{pkgnum}, } )
+    or return { 'error' => "unknown customer package" };
 
   #if someone does need self-service package change of suspended packages,
   # figure out how to be more discriminating
   return { error=>"Can't change a suspended package", pkgnum=>$cust_pkg->pkgnum}
     if $cust_pkg->status eq 'suspended';
 
+  my $new_pkg = qsearchs('part_pkg', { 'pkgpart'  => $p->{pkgpart},
+                                       'disabled' => '',            } )
+    or return { 'error' => "unknown package def" };
+
   my $err_or_cust_pkg = $cust_pkg->change( 'pkgpart'  => $p->{'pkgpart'},
                                            'quantity' => $p->{'quantity'} || 1,
                                          );
-  
-  my $new_pkg = qsearchs('part_pkg', { 'pkgpart' => $p->{pkgpart} } )
-    or return { 'error' => "unknown package $p->{pkgpart}" };
 
   return { error=>$err_or_cust_pkg, pkgnum=>$cust_pkg->pkgnum }
     unless ref($err_or_cust_pkg);
@@ -2562,11 +2569,15 @@ sub order_recharge {
     or return { 'error' => "unknown custnum $custnum" };
 
   my $status = $cust_main->status;
+
   my $cust_svc = qsearchs( 'cust_svc', { 'svcnum' => $p->{'svcnum'} } )
     or return { 'error' => "unknown service " . $p->{'svcnum'} };
-
   my $svc_x = $cust_svc->svc_x;
-  my $part_pkg = $cust_svc->cust_pkg->part_pkg;
+
+  my $cust_pkg = $cust_svc->cust_pkg;
+  return { 'error' => "unknown service ". $p->{'svcnum'} }
+    unless $cust_pkg->custnum == $custnum;
+  my $part_pkg = $cust_pkg->part_pkg;
 
   my %vhash =
     map { $_ =~ /^recharge_(.*)$/; $1, $part_pkg->option($_, 1) } 
@@ -2917,7 +2928,8 @@ sub _provision {
 
   warn "searching for svcpart ". $p->{'svcpart'}. "\n"
     if $DEBUG;
-  my $part_svc = qsearchs('part_svc', { 'svcpart' => $p->{'svcpart'} } )
+  my $part_svc = qsearchs('part_svc', { 'svcpart'  => $p->{'svcpart'},
+                                        'disabled' => '',              } )
     or return { 'error' => "unknown svcpart $p->{'svcpart'}" };
 
   return { error=> 'svcpart '. $p->{'svcpart'}. " is not a $class definition" }
@@ -2976,8 +2988,7 @@ sub part_svc_info {
   my $pkgnum = $p->{'pkgnum'};
 
   my $cust_pkg = qsearchs('cust_pkg', { 'custnum' => $custnum,
-                                        'pkgnum'  => $pkgnum,
-                                                               } )
+                                        'pkgnum'  => $pkgnum,  } )
     or return { 'error' => "unknown pkgnum $pkgnum" };
 
   my $svcpart = $p->{'svcpart'};
@@ -3041,7 +3052,7 @@ sub unprovision_svc {
   my $cust_svc = qsearchs('cust_svc', { 'svcnum'  => $svcnum, } )
     or return { 'error' => "unknown svcnum $svcnum" };
 
-  return { 'error' => "Service $svcnum does not belong to customer $custnum" }
+  return { 'error' => "unknown svcnum $svcnum" }
     unless $cust_svc->cust_pkg->custnum == $custnum;
 
   my $conf = new FS::Conf;
