@@ -299,14 +299,16 @@ if ( driver_name =~ /^Pg/ ) {
    if ( $pg_ver =~ /^\s*PostgreSQL\s+([\d\.]+)\s/ ) {
      $pg_ver = $1;
      push @top_warnings, pg_warning($pg_ver)
-       if (     $pg_ver  <= 11 )
-       or ( int($pg_ver) <= 13  && time > 1788246000 ) #9/1/2026
-       or ( int($pg_ver) <= 15  && time > 1846047600 ) #7/1/2028
+       if (     $pg_ver  <= 11.999 )
+       or ( int($pg_ver) <= 13.999  && time > 1788246000 ) #9/1/2026
+       or ( int($pg_ver) <= 15.999  && time > 1846047600 ) #7/1/2028
      ;
    } else {
      warn "Unknown Pg version $pg_ver\n"; #?
    }
 }
+
+@top_warnings = (); #disable top warnings for now
 
 sub deb_warning {
   my $ver = shift;
