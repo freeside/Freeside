@@ -836,8 +836,11 @@ or there isn't one, returns the empty string.
 sub by_selfservice_email {
   my($class, $email, $case_insensitive) = @_;
 
-  my $email_search = "emailaddress = '".$email."'";
-  $email_search = "LOWER(emailaddress) = LOWER('".$email."')" if $case_insensitive;
+  $email = dbh->quote($email);
+
+  my $email_search = $case_insensitive
+                       ? "LOWER(emailaddress) = LOWER($email)"
+                       : "emailaddress = $email";
 
   my $contact_email = qsearchs({
     'table'     => 'contact_email',
