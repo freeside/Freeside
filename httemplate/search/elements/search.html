@@ -409,7 +409,9 @@ unless ( $type =~ /^(csv|xml|\w*.xls)$/) {
 
 #order by override
 my $order_by = $opt{order_by} || '';
-$order_by = $cgi->param('order_by') if $cgi->param('order_by');
+if ( $cgi->param('order_by') =~ /^\s*(\w+)(\s+DESC)?\s*$/ ) {
+  $order_by = "$1$2";
+}
 
 # run the query
 
